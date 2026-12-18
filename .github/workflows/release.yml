@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: Index to publish to (select the v0.1.0 tag)
+        description: Index to publish to (select the release tag matching the version)
         type: choice
         required: true
         options:
@@ -18,7 +18,7 @@ concurrency: release-${{ github.ref }}
 
 jobs:
   checks:
-    if: github.repository == 'SirAlph4/QuantGround' && github.ref == 'refs/tags/v0.1.0'
+    if: github.repository == 'SirAlph4/QuantGround' && startsWith(github.ref, 'refs/tags/v')
     uses: ./.github/workflows/ci.yml
 
   build:
@@ -46,10 +46,11 @@ jobs:
       - name: Require byte-identical TestPyPI distributions before production
         if: inputs.target == 'pypi'
         run: |
-          python - <<'PY'
-          import hashlib, json, pathlib, urllib.request
+          VERSION="$(uv version --short)" python - <<'PY'
+          import hashlib, json, os, pathlib, urllib.request
 
-          with urllib.request.urlopen("https://test.pypi.org/pypi/quantground/0.1.0/json", timeout=30) as response:
+          version = os.environ["VERSION"]
+          with urllib.request.urlopen(f"https://test.pypi.org/pypi/quantground/{version}/json", timeout=30) as response:
               files = json.load(response)["urls"]
           expected = {f["filename"]: f["digests"]["sha256"] for f in files if not f["yanked"]}
           actual = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in pathlib.Path("dist").glob("quantground-*")}
