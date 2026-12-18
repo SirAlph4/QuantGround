@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "quantground"
-version = "0.1.0"
+version = "0.2.0"
 description = "Recognize English quantities and check numerical claims against textual evidence."
 readme = "README.md"
 requires-python = ">=3.12,<3.15"

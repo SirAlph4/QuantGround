@@ -66,7 +66,6 @@ def test_supported(source: str, claim: str) -> None:
         ("about 30%", "30%", "MISMATCH"),
         ("1 to 3", "2", "MISMATCH"),
         ("$10", "USD 10", "AMBIGUOUS"),
-        ("10 dollars", "USD 10", "AMBIGUOUS"),
         ("USD 10", "$10", "AMBIGUOUS"),
         ("$2.5 billion", "$2,500 million", "AMBIGUOUS"),
         ("Rs 5 crore", "INR 5 crore", "AMBIGUOUS"),
@@ -80,6 +79,7 @@ def test_supported(source: str, claim: str) -> None:
         ("10", "NaN", "UNSUPPORTED_INPUT"),
         ("10", "", "UNSUPPORTED_INPUT"),
         ("5 widgets", "5 widgets", "UNSUPPORTED_INPUT"),
+        ("10 dollars", "USD 10", "UNSUPPORTED_INPUT"),
     ],
 )
 def test_not_supported(source: str, claim: str, status: str) -> None:

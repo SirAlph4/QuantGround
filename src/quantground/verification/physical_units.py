@@ -27,6 +27,13 @@ _SOURCE_UNITS = {
     "years": "year",
     "months": "month",
 }
+# Claim-side aliases: a claim may spell a mass unit out where an evidence
+# span uses the symbol. Everything else resolves through `_SOURCE_UNITS`.
+_ROW_UNITS = {
+    **_SOURCE_UNITS,
+    "tonne": "tonne",
+    "tonnes": "tonne",
+}
 _FAMILY = {
     "megawatt": "power",
     "gigawatt": "power",
@@ -87,10 +94,46 @@ def known_unit(unit: str) -> bool:
     return unit in _SOURCE_UNITS
 
 
-def scaled_factor(source_unit: str, claim_unit: str) -> Decimal | None:
-    """Only accept the exact factors 1, 1000 and 0.001 for compatible units."""
+def registry_units() -> frozenset[str]:
+    """Allowlisted canonical names resolvable in the native registry.
+
+    This is the application allowlist, not the full native registry, which
+    also defines units this library deliberately excludes. Empty when Pint
+    cannot be loaded.
+    """
+    try:
+        registry = _registry()
+    except Exception:
+        return frozenset()
+    resolved = set()
+    for name in _FAMILY:
+        try:
+            registry.Unit(name)
+        except Exception:
+            continue
+        resolved.add(name)
+    return frozenset(resolved)
+
+
+def same_unit_name(source_unit: object, row_unit: object) -> bool:
+    """True when both sides map to the same curated registry name."""
+    if type(source_unit) is not str or type(row_unit) is not str:
+        return False
     source_name = _SOURCE_UNITS.get(source_unit)
-    target = _SOURCE_UNITS.get(claim_unit)
+    return source_name is not None and source_name == _ROW_UNITS.get(row_unit)
+
+
+def scaled_factor(source_unit: object, row_unit: object) -> Decimal | None:
+    """Only accept the exact factors 1, 1000 and 0.001 for compatible units.
+
+    Identity (factor 1) applies to any allowlisted same-family pair; a
+    power-of-ten factor requires an allowlisted scaled pair. Dimensionality
+    equality is verified before the factor is trusted. Fail-closed.
+    """
+    if type(source_unit) is not str or type(row_unit) is not str:
+        return None
+    source_name = _SOURCE_UNITS.get(source_unit)
+    target = _ROW_UNITS.get(row_unit)
     if source_name is None or target is None:
         return None
     if _FAMILY[source_name] != _FAMILY[target]:
@@ -114,3 +157,13 @@ def scaled_factor(source_unit: str, claim_unit: str) -> Decimal | None:
     if source_name == target:
         return Decimal(1) if factor == 1 else None
     return factor
+
+
+def scaled_unit_match(source_unit: str | None, row_unit: object) -> bool:
+    """True when a scaled (or identity) exact conversion is supported."""
+    return scaled_factor(source_unit, row_unit) is not None
+
+
+def identity_unit_match(source_unit: str | None, row_unit: object) -> bool:
+    """True only for allowlisted same-family units with exact identity factor."""
+    return scaled_factor(source_unit, row_unit) == 1

@@ -393,6 +393,7 @@ def _endpoint(source: str, start: int, end: int) -> Endpoint | None:
         if text[-1] in ".,;:)":
             return None
     noun = _CURRENCY_NOUN.search(text)
+    noun_text = text
     if noun:
         text = text[: noun.start()]
     prefix = _PREFIX.match(text)
@@ -421,7 +422,9 @@ def _endpoint(source: str, start: int, end: int) -> Endpoint | None:
         # currency (euros/yen/yuan) set currency
         # with the noun stripped; qualified forms strip their agreeing
         # adjective (Japanese yen / Chinese yuan) and reject a
-        # mismatched qualifier. Keep "dollars" unresolved like "$".
+        # mismatched qualifier. Ambiguous nouns (dollars) restore the
+        # full text so existing unit capture applies unchanged — a bare
+        # noun alone never resolves a multi-currency name.
         _singleton = {"euro": "EUR", "euros": "EUR", "yen": "JPY", "yuan": "CNY"}
         _noun_word = noun[1].lower()
         if _noun_word in _singleton:
@@ -433,7 +436,7 @@ def _endpoint(source: str, start: int, end: int) -> Endpoint | None:
                 return None  # mismatched qualifier: fail closed
             currency = _singleton[_noun_word]
         else:
-            token = noun[1]
+            text = noun_text
     elif noun:
         possible = {currency} if currency else _AMBIGUOUS_TOKEN_CODES.get(token or "", frozenset())
         if not (_CURRENCY_NOUN_CODES[noun[1]] & possible):
