@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Default unqualified dollars to USD. Retain the source span and expose
+  `Endpoint.currency_defaulted`. Recognize qualified dollar amounts including
+  SGD and NZD. Reject conflicting currency markers rather than matching a shorter span.
+
 ## 0.2.0
 
 - Restore ambiguous trailing currency nouns as unresolved unit captures, so

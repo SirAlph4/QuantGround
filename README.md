@@ -40,7 +40,8 @@ from quantground import verify
 
 assert verify("The facility has a capacity of 1.5 GW.", "1500 MW").status == "SUPPORTED"
 assert verify("The facility has a capacity of 1.5 GW.", "150 MW").status == "MISMATCH"
-assert verify("It cost $40.", "USD 40").status == "AMBIGUOUS"
+assert verify("It cost $40.", "USD 40").status == "SUPPORTED"
+assert verify("It cost 40 Canadian dollars.", "USD 40").status == "MISMATCH"
 assert verify("We did not spend EUR 20.", "EUR 20").status == "INSUFFICIENT_EVIDENCE"
 ```
 
@@ -104,8 +105,10 @@ Handle each status explicitly; a non-`SUPPORTED` result is not always a false cl
 - **Exact.** `Decimal` arithmetic throughout. Unit factors come from Pint and are
   accepted only when exactly `1`, `1000` or `0.001` for allowlisted pairs.
 - **Traceable.** Every expression keeps its original character offsets.
-- **Conservative.** No implied currencies, scales or tolerances. `$` alone is not
-  USD; `$5` against `USD 5` is `AMBIGUOUS`.
+- **Currency.** Bare `$`, `dollar` and `dollars` default to USD
+  (`Endpoint.currency_defaulted` is true). Explicit codes, markers and qualifiers
+  such as `$5 CAD`, `S$5` and `5 New Zealand dollars` take precedence.
+  A numerical match does not verify a payment or transaction.
 
 QuantGround does **not** do full semantic fact-checking, currency exchange, temporal
 reasoning, entity linking or tolerance inference. It does not round non-terminating

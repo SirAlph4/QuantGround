@@ -24,28 +24,44 @@ _CURRENCIES = {
     # establish INR currency (Rs also denotes PKR/NPR): currency None.
     "Rs": None,
     "Rs.": None,
-    "$": None,
+    "$": "USD",
+    "S$": "SGD",
+    "SG$": "SGD",
+    "NZ$": "NZD",
     "¥": None,
     "£": None,
 }
-_CODES = r"USD|AUD|CAD|HKD|EUR|INR|JPY|CNY|GBP|CHF|RMB"
+_DOLLARS = {
+    "us": "USD",
+    "american": "USD",
+    "australian": "AUD",
+    "canadian": "CAD",
+    "hong kong": "HKD",
+    "singapore": "SGD",
+    "new zealand": "NZD",
+}
+_DOLLAR_CODES = frozenset(_DOLLARS.values())
+_CODES = "|".join(sorted(_DOLLAR_CODES)) + r"|EUR|INR|JPY|CNY|GBP|CHF|RMB"
 _PREFIX = re.compile(
     rf"(?:US[ \t]+\$|AU[ \t]+\$|CA[ \t]+\$|HK[ \t]+\$|US\$|AU?\$|CA\$|C\$|HK\$"
-    rf"|Rs\.?|[₹€$¥£]|{_CODES})[ \t]*"
+    rf"|S(?:G)?\$|NZ\$|Rs\.?|[₹€$¥£]|{_CODES})[ \t]*"
 )
 _SUFFIX = re.compile(rf"[ \t]+({_CODES})$")
 # An explicit marker and a trailing noun must agree.
 _CURRENCY_NOUN_CODES = {
-    "dollar": frozenset({"USD", "AUD", "CAD", "HKD"}),
-    "dollars": frozenset({"USD", "AUD", "CAD", "HKD"}),
+    "dollar": _DOLLAR_CODES,
+    "dollars": _DOLLAR_CODES,
     "euro": frozenset({"EUR"}),
     "euros": frozenset({"EUR"}),
     "yen": frozenset({"JPY"}),
     "yuan": frozenset({"CNY"}),
 }
-_CURRENCY_NOUN = re.compile(r"[ \t]+(dollars?|euros?|yen|yuan)$")
+_CURRENCY_NOUN = re.compile(
+    r"[ \t]+(?:(U\.?S\.?|American|Australian|Canadian|Hong Kong|Singapore|New Zealand|Japanese|Chinese)[ \t]+)?"
+    r"(dollars?|euros?|yen|yuan)$",
+    re.I,
+)
 _AMBIGUOUS_TOKEN_CODES = {
-    "$": _CURRENCY_NOUN_CODES["dollars"],
     "¥": frozenset({"JPY", "CNY"}),
 }
 _QUALIFIERS = {
@@ -275,6 +291,7 @@ class Endpoint:
     unit: str | None
     denominator: str | None
     explicit_scale: bool = False
+    currency_defaulted: bool = False
 
 
 @dataclass(frozen=True)
@@ -393,16 +410,17 @@ def _endpoint(source: str, start: int, end: int) -> Endpoint | None:
         if text[-1] in ".,;:)":
             return None
     noun = _CURRENCY_NOUN.search(text)
-    noun_text = text
     if noun:
         text = text[: noun.start()]
     prefix = _PREFIX.match(text)
     suffix = _SUFFIX.search(text)
     if prefix and suffix:
-        return None
+        if prefix[0].strip() != "$" or suffix[1] not in _DOLLAR_CODES:
+            return None
+        text = text[: suffix.start()]
     token = None
     if prefix:
-        token = " ".join(prefix[0].split())
+        token = suffix[1] if suffix else " ".join(prefix[0].split())
         text = text[prefix.end() :]
     elif suffix:
         token = suffix[1]
@@ -417,30 +435,25 @@ def _endpoint(source: str, start: int, end: int) -> Endpoint | None:
     # Rs token itself is passed as the magnitude marker below: english
     # licenses lakh/crore powers for Rs markers while currency stays
     # None here (see _CURRENCIES note; Indic grouping stays INR-only).
-    if noun and token is None:
-        # Bare trailing noun. Singleton nouns denoting exactly one
-        # currency (euros/yen/yuan) set currency
-        # with the noun stripped; qualified forms strip their agreeing
-        # adjective (Japanese yen / Chinese yuan) and reject a
-        # mismatched qualifier. Ambiguous nouns (dollars) restore the
-        # full text so existing unit capture applies unchanged — a bare
-        # noun alone never resolves a multi-currency name.
-        _singleton = {"euro": "EUR", "euros": "EUR", "yen": "JPY", "yuan": "CNY"}
-        _noun_word = noun[1].lower()
-        if _noun_word in _singleton:
-            _qualifier = {"yen": "japanese", "yuan": "chinese"}.get(_noun_word)
-            _stripped = text.rstrip()
-            if _qualifier and _stripped.lower().endswith(_qualifier):
-                text = _stripped[: -len(_qualifier)].rstrip()
-            elif _qualifier and re.search(r"\b(japanese|chinese)\s*$", _stripped, re.I):
-                return None  # mismatched qualifier: fail closed
-            currency = _singleton[_noun_word]
-        else:
-            text = noun_text
-    elif noun:
-        possible = {currency} if currency else _AMBIGUOUS_TOKEN_CODES.get(token or "", frozenset())
-        if not (_CURRENCY_NOUN_CODES[noun[1]] & possible):
-            return None  # noun/marker conflict: no fire (dual-marker precedent)
+    defaulted = token == "$"
+    if noun:
+        allowed = _CURRENCY_NOUN_CODES[noun[2].lower()]
+        if noun[1]:
+            qualifier = noun[1].lower().replace(".", "")
+            code = {**_DOLLARS, "japanese": "JPY", "chinese": "CNY"}[qualifier]
+            if code not in allowed:
+                return None
+            allowed = frozenset({code})
+        if token is None or defaulted:
+            if defaulted and not allowed <= _DOLLAR_CODES:
+                return None
+            defaulted = len(allowed) > 1
+            currency = "USD" if defaulted else next(iter(allowed))
+            token = token or noun[0].strip()
+        elif not allowed.intersection(
+            {currency} if currency else _AMBIGUOUS_TOKEN_CODES.get(token, frozenset())
+        ):
+            return None
         if "/" in text or re.search(r"[ \t]per[ \t]", text):
             return None  # noun after a denominator never fires
     unit = denominator = None
@@ -502,6 +515,7 @@ def _endpoint(source: str, start: int, end: int) -> Endpoint | None:
         unit,
         denominator,
         explicit_scale=_explicit_scale(text),
+        currency_defaulted=defaulted,
     )
 
 

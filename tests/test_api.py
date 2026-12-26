@@ -29,6 +29,10 @@ def test_exact_arithmetic() -> None:
     ("source", "claim"),
     [
         ("The company committed US$2.5 billion.", "USD 2,500 million"),
+        ("$10", "USD 10"),
+        ("USD 10", "$10"),
+        ("$2.5 billion", "$2,500 million"),
+        ("10 dollars", "USD 10"),
         ("The cost was €20.", "20 EUR"),
         ("Capacity was 1.5 GW.", "1500 MW"),
         ("Energy was 1 MWh.", "1000 kWh"),
@@ -65,9 +69,7 @@ def test_supported(source: str, claim: str) -> None:
         ("at most 30%", "30%", "MISMATCH"),
         ("about 30%", "30%", "MISMATCH"),
         ("1 to 3", "2", "MISMATCH"),
-        ("$10", "USD 10", "AMBIGUOUS"),
-        ("USD 10", "$10", "AMBIGUOUS"),
-        ("$2.5 billion", "$2,500 million", "AMBIGUOUS"),
+        ("$10", "CAD 10", "MISMATCH"),
         ("Rs 5 crore", "INR 5 crore", "AMBIGUOUS"),
         ("Output: 5 MW and 7 MW.", "5 MW", "AMBIGUOUS"),
         ("5 MW, then 5 MW", "5 MW", "AMBIGUOUS"),
@@ -79,7 +81,6 @@ def test_supported(source: str, claim: str) -> None:
         ("10", "NaN", "UNSUPPORTED_INPUT"),
         ("10", "", "UNSUPPORTED_INPUT"),
         ("5 widgets", "5 widgets", "UNSUPPORTED_INPUT"),
-        ("10 dollars", "USD 10", "UNSUPPORTED_INPUT"),
     ],
 )
 def test_not_supported(source: str, claim: str, status: str) -> None:
@@ -130,3 +131,11 @@ def test_whitespace_offsets_and_empty_source() -> None:
     assert result.status == "SUPPORTED"
     assert recognize("") == ()
     assert verify("", "0").status == "INSUFFICIENT_EVIDENCE"
+
+
+def test_malformed_unit_denominator_is_not_scalar() -> None:
+    # A unit token carrying its own denominator must not be truncated to the
+    # bare number: "5 MW/day" is not evidence for the scalar claim "5".
+    for source, claim in (("5 MW/day", "5"), ("100 MW/day", "100")):
+        assert recognize(source) == (), source
+        assert verify(source, claim).status != "SUPPORTED", source

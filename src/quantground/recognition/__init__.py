@@ -24,7 +24,10 @@ _START = re.compile(r"[+\-−.0-9]|(?:minus|negative|half|a)\b", re.I)
 _WORDS = _NUMBER_WORDS - _SCALE_WORDS
 _PRECEDING = re.compile(rf"(?:[+\-−–—/±$€¥₹£]|\b(?:{_CODES}|Rs\.?)|\d[\w%]*\s+(?:\w+\s+)?to)\s*$")
 _CONTINUATION = re.compile(
-    r"^\s*(?:[/+±–—−-]|\d+/\d+|to\s+(?=[\d$€¥₹£])|"
+    r"^\s*(?:[/+±–—−-]|\d+/\d+|[A-Za-z][^\s/]*/|to\s+(?=[\d$€¥₹£])|"
+    r"[$€¥₹£]|"
+    r"(?i:(?:(?:U\.?S\.?|US|American|Australian|Canadian|Hong\s+Kong|Japanese|Chinese)\s+)?"
+    r"(?:dollars?|euros?|yen|yuan)\b)|"
     rf"(?:{_CODES}|percent|million|billion|"
     r"trillion|hundred|thousand|crore|lakh)\b)"
 )

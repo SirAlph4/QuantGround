@@ -126,7 +126,7 @@ def test_upstream_spellout_values(text: str, expected: str) -> None:
         ("two million analysts", "eq", "2000000", "analysts", None, None),
         ("9 people", "eq", "9", "people", None, None),
         ("more than 40", "gt", "40", None, None, None),
-        ("$1,033 per kilowatt", "eq", "1033", None, None, "kW"),
+        ("$1,033 per kilowatt", "eq", "1033", None, "USD", "kW"),
         ("1,23,456 INR", "eq", "123456", None, "INR", None),
         ("₹1.5 crore", "eq", "15000000", None, "INR", None),
         # Rs marker: magnitude licensed (INR power), currency stays
@@ -137,7 +137,7 @@ def test_upstream_spellout_values(text: str, expected: str) -> None:
         ("Rs 8,500-crore", "eq", "85000000000", None, None, None),
         # Hyphen before scale word (digit/decimal + scale only).
         ("US$284-billion", "eq", "284000000000", None, "USD", None),
-        ("$2.5-billion", "eq", "2500000000", None, None, None),
+        ("$2.5-billion", "eq", "2500000000", None, "USD", None),
         ("5-million", "eq", "5000000", None, None, None),
         ("US$2.5bn", "eq", "2500000000", None, "USD", None),
         ("A$500 million", "eq", "500000000", None, "AUD", None),
@@ -164,9 +164,9 @@ def test_upstream_spellout_values(text: str, expected: str) -> None:
         ("1 child", "eq", "1", "child", None, None),
         ("5 today", "eq", "5", "today", None, None),
         # Magnitude-first: glued money scales keep full magnitude, no unit.
-        ("$5b", "eq", "5000000000", None, None, None),
-        ("$5k", "eq", "5000", None, None, None),
-        ("$5T", "eq", "5000000000000", None, None, None),
+        ("$5b", "eq", "5000000000", None, "USD", None),
+        ("$5k", "eq", "5000", None, "USD", None),
+        ("$5T", "eq", "5000000000000", None, "USD", None),
     ],
 )
 def test_recognize_cited_span(
